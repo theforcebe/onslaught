@@ -4,7 +4,7 @@ import { Check, Copy, Download } from "lucide-react";
 import { Select } from "./Dropdown";
 import "./profession-trail.css";
 
-const version = "0.3.0";
+const version = "0.3.2";
 const archive = `ProfessionTrail-${version}.zip`;
 const professions = [
   "Alchemy",
@@ -69,7 +69,7 @@ export function ProfessionTrail({
           >
             <Download size={18} aria-hidden="true" /> Download Profession Trail
           </a>
-          <small>ZIP · 56.4 KiB · Forever 1.60.1</small>
+          <small>ZIP · 57.8 KiB · Forever 1.60.1</small>
         </div>
       </header>
 
@@ -92,7 +92,8 @@ export function ProfessionTrail({
             </li>
             <li>
               Open the extracted <code>ProfessionTrail</code> folder. You should
-              see <code>ProfessionTrail.toc</code> directly inside it.
+              see <code>ProfessionTrail.toc</code> directly inside it. If
+              you’re updating, replace the files in your existing folder.
             </li>
             <li>
               At character selection, open <strong>AddOns</strong>, enable{" "}
@@ -104,7 +105,8 @@ export function ProfessionTrail({
         <section aria-labelledby="trail-play">
           <h2 id="trail-play">Follow your first step</h2>
           <p>
-            Type <code>/ptrail</code> in game, choose a profession, and select{" "}
+            Choose <strong>Profession Trail</strong> from the minimap’s addon
+            menu or type <code>/ptrail</code>. Choose a profession and select{" "}
             <strong>Pin tracker</strong>. The tracker starts at your current
             skill and advances when you reach the next skill band.
           </p>
@@ -169,9 +171,11 @@ export function ProfessionTrail({
           <p>
             <strong>Character</strong> counts what you carry.{" "}
             <strong>Account</strong> also includes transferable materials from
-            eligible alts. Log in on each alt with the addon enabled to refresh
-            its snapshot, then check <strong>Bags</strong> for its contents and
-            last update. Bank, mail, and auction stock are excluded.
+            eligible alts. On regional Forever characters, alts must share
+            your region, faction, and ruleset. On realm-specific characters,
+            the addon waits for WoW to report a matching realm. Log in on each
+            alt with the addon enabled, then check <strong>Bags</strong> for
+            its carried materials and last update.
           </p>
         </details>
         <details>
@@ -203,6 +207,15 @@ export function ProfessionTrail({
             Shift-click <strong>+</strong> for the current maximum.{" "}
             <strong>Stop queue</strong> cancels pending repeats. Check your
             skill afterward and start another batch if needed.
+          </p>
+        </details>
+        <details>
+          <summary>Check which version is running</summary>
+          <p>
+            Type <code>/ptrail status</code> in game. Look for{" "}
+            <strong>{version}</strong> in the output. The command also shows
+            the addon’s startup state and any error it recorded opening the
+            guide.
           </p>
         </details>
       </section>

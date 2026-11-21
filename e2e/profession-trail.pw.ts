@@ -33,15 +33,15 @@ test("a visitor can open the profession guide from navigation and download the s
   const link = main.getByRole("link", { name: /download profession trail/i });
   await expect(link).toHaveAttribute(
     "href",
-    /downloads\/ProfessionTrail-0\.3\.0\.zip$/,
+    /downloads\/ProfessionTrail-0\.3\.2\.zip$/,
   );
   const saved = page.waitForEvent("download");
   await link.click();
   const zip = await saved;
-  expect(zip.suggestedFilename()).toBe("ProfessionTrail-0.3.0.zip");
+  expect(zip.suggestedFilename()).toBe("ProfessionTrail-0.3.2.zip");
   const bytes = await readFile((await zip.path())!);
   expect(createHash("sha256").update(bytes).digest("hex")).toBe(
-    "b03395934e15f815b8adc89831a046e6d72c5c56e8d784ec785e9f5d69898df5",
+    "4d14c3a5fc1ec053852224975c61efdfce407488259f24d163e39ded4d6f1d17",
   );
 });
 
