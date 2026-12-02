@@ -1,6 +1,7 @@
 import { RequestSchema, StateSchema } from "./model";
 import type { Character, RaidState, Identity, ChangeRequest } from "./model";
 import {
+  couldMatchImport,
   importMismatch,
   parseSimc,
   rejectCredentials,
@@ -148,10 +149,23 @@ export function applyChange(
         own(c.id);
         const mismatch = importMismatch(c, snapshot);
         if (mismatch) throw new ChangeError(mismatch);
-      } else {
-        if (s.characters.some((x) => sameImportedCharacter(x, snapshot)))
+        snapshot.server ||= c.snapshot?.server || "";
+        snapshot.region ||= c.snapshot?.region || "";
+        if (
+          !sameImportedCharacter(c, snapshot) &&
+          s.characters.some(
+            (other) =>
+              other.id !== a.characterId &&
+              sameImportedCharacter(other, snapshot),
+          )
+        )
           throw new ChangeError(
-            "This character is already on the roster. Ask an admin to assign ownership.",
+            "This character is already on the roster. Choose the existing character to update.",
+          );
+      } else {
+        if (s.characters.some((x) => couldMatchImport(x, snapshot)))
+          throw new ChangeError(
+            "A matching character is already on the roster. Select the existing character to update, or ask an admin to check its ownership and realm.",
           );
         c = {
           id: a.characterId,

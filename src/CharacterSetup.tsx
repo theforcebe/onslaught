@@ -19,7 +19,12 @@ import type {
   Snapshot,
   WowClass,
 } from "./lib/model";
-import { importMismatch, parseSimc, sameImportedCharacter } from "./lib/parser";
+import {
+  couldMatchImport,
+  importMismatch,
+  parseSimc,
+  sameImportedCharacter,
+} from "./lib/parser";
 import { EXAMPLE_EXPORT } from "./lib/example";
 
 export function ProfileChoices({
@@ -311,6 +316,7 @@ export function CharacterImport({
   const [raw, setRaw] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [characterId, setCharacterId] = useState("");
+  const [possibleCharacters, setPossibleCharacters] = useState<Character[]>([]);
   const [profile, setProfile] = useState<RaidProfile>({
     role: "unassigned",
     spec: "",
@@ -324,14 +330,32 @@ export function CharacterImport({
   }, [step]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const proceed = () => {
+  const editExport = (value: string) => {
+    setRaw(value);
+    setPossibleCharacters([]);
+    setError("");
+  };
+  const proceed = (selected = character) => {
     try {
       if (step === 0) {
         const parsed = parseSimc(raw);
-        const existing =
-          character || candidates.find((c) => sameImportedCharacter(c, parsed));
+        let existing = selected;
+        if (!existing) {
+          const matches = candidates.filter((c) => couldMatchImport(c, parsed));
+          if (
+            matches.length === 1 &&
+            sameImportedCharacter(matches[0], parsed)
+          ) {
+            existing = matches[0];
+          } else if (matches.length) {
+            setPossibleCharacters(matches);
+            setError("");
+            return;
+          }
+        }
         const mismatch = existing && importMismatch(existing, parsed);
         if (mismatch) throw new Error(mismatch);
+        setPossibleCharacters([]);
         setSnapshot(parsed);
         setCharacterId(existing?.id || makeId());
         const initialProfile = existing
@@ -365,6 +389,11 @@ export function CharacterImport({
       setError(e instanceof Error ? e.message : "Check your export.");
     }
   };
+  const previous =
+    candidates.find((c) => c.id === characterId)?.snapshot ??
+    character?.snapshot;
+  const realm = snapshot?.server || previous?.server;
+  const region = snapshot?.region || previous?.region;
   return (
     <div className="character-setup" ref={setup}>
       <ol className="setup-steps" aria-label="Import progress">
@@ -385,7 +414,10 @@ export function CharacterImport({
           <div>
             <h3>{snapshot.name}</h3>
             <p>
-              Level {snapshot.level} {label(snapshot.class)} · {snapshot.server}
+              Level {snapshot.level} {label(snapshot.class)}
+              {region && ` · ${region.toUpperCase()}`}
+              {realm && ` · ${realm}`}
+              {realm && !snapshot.server && " (saved realm)"}
             </p>
           </div>
         </div>
@@ -413,8 +445,7 @@ export function CharacterImport({
                     return;
                   }
                   try {
-                    setRaw(await file.text());
-                    setError("");
+                    editExport(await file.text());
                   } catch {
                     setError(
                       "This file could not be read. Choose it again or paste your export.",
@@ -427,8 +458,7 @@ export function CharacterImport({
               <button
                 className="btn text"
                 onClick={() => {
-                  setRaw(EXAMPLE_EXPORT);
-                  setError("");
+                  editExport(EXAMPLE_EXPORT);
                 }}
               >
                 Load fictional example
@@ -444,12 +474,46 @@ export function CharacterImport({
             <textarea
               className="code-input"
               value={raw}
-              onChange={(e) => setRaw(e.target.value)}
+              onChange={(e) => editExport(e.target.value)}
               rows={10}
               spellCheck={false}
               placeholder={'hunter="Your character"\nlevel=25\n…'}
             />
           </Field>
+          {!!possibleCharacters.length && (
+            <fieldset className="choice-field">
+              <legend>Choose the character to update</legend>
+              <p className="muted">
+                The export could match an existing character. Check the saved
+                realm before continuing.
+              </p>
+              <div className="personal-character-list">
+                {possibleCharacters.map((c) => (
+                  <button
+                    type="button"
+                    className="personal-character-row"
+                    key={c.id}
+                    onClick={() => proceed(c)}
+                  >
+                    <ClassIcon cls={c.class} size={32} />
+                    <span>
+                      <strong>{c.name}</strong>
+                      <small>
+                        {[
+                          label(c.class),
+                          c.snapshot?.region.toUpperCase(),
+                          c.snapshot?.server || "Realm unknown",
+                          c.publicTeamName,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
         </>
       )}
       {snapshot && step === 1 && (
@@ -574,7 +638,11 @@ export function CharacterImport({
           )}
         </span>
         {step < 3 ? (
-          <button className="btn primary" onClick={proceed}>
+          <button
+            className="btn primary"
+            disabled={possibleCharacters.length > 0}
+            onClick={() => proceed()}
+          >
             Continue <ArrowRight size={16} />
           </button>
         ) : (

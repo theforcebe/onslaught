@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { parseSimc, numericStats } from "../src/lib/parser";
 import { EXAMPLE_EXPORT as source } from "../src/lib/example";
+const characterLines = 'hunter="Example Raider"\nlevel=30';
+const datedHeader = "# Example Raider - Survival - 2026-01-01 12:00 - ";
 describe("Forever SimC parser", () => {
   it("reads a fictional export without assuming a spec or raid role", () => {
     const p = parseSimc(source);
@@ -11,6 +13,49 @@ describe("Forever SimC parser", () => {
     expect(p.role).toBe("");
     expect(p.metadata.build).toBe("WoW 1.60.1.example, TOC 16001");
     expect(p.metadata.checksum).toBe("example");
+  });
+  it("reads a display realm from the export header when profile fields are absent", () => {
+    const raw = datedHeader + "US/CAMWOW US1 Realm 7 PvE\n" + characterLines;
+    expect(parseSimc(raw)).toMatchObject({
+      region: "us",
+      server: "camwow_us1_realm_7_pve",
+      raw,
+    });
+  });
+  it("prefers explicit region and server fields over the header", () => {
+    const raw = [
+      datedHeader + "EU/Other Realm",
+      characterLines,
+      "region=us",
+      "server=demo_realm",
+    ].join("\n");
+    expect(parseSimc(raw)).toMatchObject({
+      region: "us",
+      server: "demo_realm",
+    });
+  });
+  it("reads a region-only Forever header and leaves the realm unknown", () => {
+    const raw = "# Example Raider - 2026-01-01 12:00 - US\n" + characterLines;
+    expect(parseSimc(raw)).toMatchObject({ region: "us", server: "" });
+  });
+  it("keeps a realm unknown when the header belongs to a conflicting region", () => {
+    const raw = [
+      datedHeader + "EU/Other Realm",
+      characterLines,
+      "region=us",
+    ].join("\n");
+    expect(parseSimc(raw)).toMatchObject({ region: "us", server: "" });
+  });
+  it("ignores header-like comments after the character profile starts", () => {
+    const raw = [
+      characterLines,
+      "# Example Raider - 2026-01-01 12:00 - EU/Other Realm",
+      "# Example Mantle (26)",
+      "shoulder=,id=4251",
+    ].join("\n");
+    const parsed = parseSimc(raw);
+    expect(parsed).toMatchObject({ region: "", server: "" });
+    expect(parsed.gear[0].name).toBe("Example Mantle");
   });
   it("keeps equipment, bags and commented bag alternatives separate", () => {
     const p = parseSimc(source);

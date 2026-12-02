@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { parseSimc } from "../src/lib/parser";
 import { admin, characterExport, member, testGuild } from "./guild";
+
+const exportWithoutRealm = (name: string, level: number) =>
+  characterExport(name, level)
+    .replace(" - US/Demo Realm", "")
+    .replace("region=us\nserver=demo_realm\n", "");
 
 test("membership request survives refresh and an admin can grant officer access", async ({
   page,
@@ -123,7 +129,7 @@ test("first character import, role and spec choices, equipment update and reload
   ).toBe(31);
 });
 
-test("multiple owned characters can switch, reject a mismatched export, and update only the selected character", async ({
+test("multiple owned characters can switch, reject a mismatched export, and update the selected character when its export omits the realm", async ({
   page,
 }) => {
   const guild = testGuild(2);
@@ -162,7 +168,7 @@ test("multiple owned characters can switch, reject a mismatched export, and upda
     name: "Update Mosshorn’s gear & builds",
   });
   await expect(second.getByRole("textbox")).toHaveValue("");
-  await second.getByRole("textbox").fill(characterExport("Mosshorn", 32));
+  await second.getByRole("textbox").fill(exportWithoutRealm("Mosshorn", 32));
   await second.getByRole("button", { name: "Continue" }).click();
   await second.getByRole("button", { name: "Save character" }).click();
   await expect(second).toHaveCount(0);
@@ -170,6 +176,14 @@ test("multiple owned characters can switch, reject a mismatched export, and upda
   expect(guild.changes[0]).toMatchObject({
     type: "character.import",
     characterId: "mosshorn",
+  });
+  expect(guild.doc().state.characters).toHaveLength(3);
+  expect(
+    guild.doc().state.characters.find((c) => c.id === "mosshorn"),
+  ).toMatchObject({
+    name: "Mosshorn",
+    ownerBattleNet: member.id,
+    snapshot: { server: "demo_realm", region: "us", level: 32 },
   });
   await page.goto("/#roster");
   await page.reload();
@@ -179,6 +193,67 @@ test("multiple owned characters can switch, reject a mismatched export, and upda
   await expect(
     page.getByRole("button", { name: /Frostleaf.*Level 30/ }),
   ).toBeVisible();
+});
+
+test("an import with two same-name characters asks which realm to update", async ({
+  page,
+}) => {
+  const guild = testGuild(2);
+  const original = guild
+    .doc()
+    .state.characters.find((c) => c.id === "mosshorn")!;
+  const other = {
+    ...original,
+    id: "mosshorn-other",
+    snapshot: parseSimc(
+      characterExport(original.name)
+        .replace("US/Demo Realm", "US/Other Realm")
+        .replace("server=demo_realm", "server=other_realm"),
+    ),
+  };
+  guild.doc().state.characters.push(other);
+
+  await guild.open(page, member);
+  await page
+    .getByRole("button", { name: "Update character", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Import another character" })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("textbox", { name: "Character export" })
+    .fill(exportWithoutRealm(original.name, 33));
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    dialog.getByRole("button", { name: /demo[ _]realm/i }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Save character" }),
+  ).toHaveCount(0);
+  expect(guild.changes).toHaveLength(0);
+  await dialog.getByRole("button", { name: /other[ _]realm/i }).click();
+  await dialog.getByRole("button", { name: "Save character" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(guild.changes).toHaveLength(1);
+  expect(guild.changes[0]).toMatchObject({
+    type: "character.import",
+    characterId: other.id,
+  });
+  const saved = guild.doc().state.characters;
+  expect(saved).toHaveLength(4);
+  expect(saved.find((c) => c.id === original.id)).toEqual(original);
+  expect(saved.find((c) => c.id === other.id)).toMatchObject({
+    ownerBattleNet: member.id,
+    snapshot: {
+      name: original.name,
+      region: "us",
+      server: "other_realm",
+      level: 33,
+    },
+  });
 });
 
 test("RSVP and volunteer for materials on the overview, then reload", async ({

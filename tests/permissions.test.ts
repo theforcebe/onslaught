@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { applyChange } from "../src/lib/reducer";
+import { applyChange, ChangeError } from "../src/lib/reducer";
 import { StateSchema } from "../src/lib/model";
 import type { RaidState, RaidAction, Identity } from "../src/lib/model";
 import { EXAMPLE_EXPORT as source } from "../src/lib/example";
@@ -253,6 +253,84 @@ describe("server-authoritative changes", () => {
         member,
       ),
     ).toThrow("already on the roster");
+  });
+  describe("equipment exports with incomplete location", () => {
+    const gear = 'hunter="Example Raider"\nlevel=31\nranged=,id=8183';
+    const selectedId = "example-raider";
+    const save = (
+      state: RaidState,
+      raw: string,
+      characterId = selectedId,
+      actor = member,
+    ) =>
+      applyChange(
+        state,
+        request(state, { type: "character.import", characterId, raw }),
+        actor,
+      );
+
+    it.each([
+      [
+        "a region-only header",
+        "# Example Raider - 2026-01-02 12:00 - US\n" + gear + "\nregion=us",
+      ],
+      ["no location", gear],
+    ])(
+      "updates the selected character from %s and keeps its saved identity and build",
+      (_, raw) => {
+        const s = base();
+        const profiled = applyChange(s, request(s, update), member);
+        const saved = save(profiled, raw);
+        expect(saved.characters).toHaveLength(1);
+        expect(saved.characters[0]).toMatchObject({
+          id: selectedId,
+          ownerGithub: member.id,
+          level: 31,
+          role: "ranged",
+          spec: "Beast Mastery",
+          notes: "Ready",
+          snapshot: {
+            region: "us",
+            server: "demo_realm",
+            raw,
+            gear: [{ id: 8183 }],
+          },
+        });
+      },
+    );
+
+    it("rejects an explicitly conflicting region even when the export omits its realm", () => {
+      expect(() => save(base(), gear + "\nregion=eu")).toThrow(/region|realm/i);
+    });
+
+    it("rejects a new roster ID when an incomplete export could match an existing character", () => {
+      expect(() => save(base(), gear + "\nregion=us", "new-id", other)).toThrow(
+        ChangeError,
+      );
+    });
+
+    it("still checks ownership when the export omits its location", () => {
+      const s = base();
+      delete s.characters[0].ownerGithub;
+      s.characters[0].ownerBattleNet = "member-one";
+      const actor: Identity = {
+        provider: "battlenet",
+        id: "member-two",
+        label: "Other",
+      };
+      expect(() => save(s, gear, selectedId, actor)).toThrow("own character");
+    });
+
+    it("cannot enrich an unlocated roster entry into another character's known identity", () => {
+      const s = base();
+      s.characters.push({
+        ...s.characters[0],
+        id: "unlocated",
+        ownerGithub: other.id,
+        snapshot: parseSimc(gear),
+      });
+      expect(() => save(s, source, "unlocated", other)).toThrow(ChangeError);
+    });
   });
   it("checks the selected roster name before its first gear import", () => {
     const s = base();
