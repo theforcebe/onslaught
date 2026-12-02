@@ -25,6 +25,12 @@ import type {
 } from "./lib/model";
 import { numericStats } from "./lib/parser";
 import { CharacterImport, CharacterProfileEditor } from "./CharacterSetup";
+import { CampfireChoices } from "./CampfireChoices";
+import {
+  CampProfessionsSchema,
+  importedCampProfessions,
+  PROFESSIONS,
+} from "./lib/campfire";
 import { getItem, itemLink } from "./lib/items";
 import { REPO_URL } from "./lib/api";
 import type { Member } from "./lib/access";
@@ -106,6 +112,67 @@ function CharacterChoice({
     </Field>
   );
 }
+function CampProfessionForm({
+  character,
+  change,
+}: {
+  character: Character;
+  change: Props["change"];
+}) {
+  const snapshot = character.snapshot;
+  const suggestions = importedCampProfessions(
+    snapshot?.professions ?? "",
+    snapshot?.stats.skills,
+  );
+  const [value, setValue] = useState(
+    () => character.campProfessions ?? suggestions,
+  );
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  return (
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const checked = CampProfessionsSchema.safeParse(value);
+        if (!checked.success) {
+          setError(checked.error.issues[0].message);
+          return;
+        }
+        setSaving(true);
+        setError("");
+        try {
+          await change({
+            type: "character.camp",
+            characterId: character.id,
+            campProfessions: checked.data,
+          });
+        } catch (e) {
+          setError(
+            e instanceof Error ? e.message : "Could not save your professions.",
+          );
+        } finally {
+          setSaving(false);
+        }
+      }}
+    >
+      <CampfireChoices
+        value={value}
+        suggestions={suggestions}
+        onChange={setValue}
+      />
+      {error && (
+        <p className="notice danger" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="form-actions">
+        <button type="submit" className="btn primary" disabled={saving}>
+          {saving ? "Saving…" : "Save professions"}
+        </button>
+      </div>
+    </form>
+  );
+}
 export default function Dialogs(p: Props) {
   const { dialog: d, state, close, change, open, toast, demo } = p;
   const [signupCharacterId, setSignupCharacterId] = useState("");
@@ -183,6 +250,12 @@ export default function Dialogs(p: Props) {
     content = (
       <CharacterImport
         key={d.character?.id || "new"}
+        editCamp={
+          d.character &&
+          p.editableCharacters.some((c) => c.id === d.character?.id)
+            ? () => open({ type: "camp", character: d.character })
+            : undefined
+        }
         switchCharacter={
           d.personal && d.character
             ? () => open({ type: "my-characters" })
@@ -193,6 +266,19 @@ export default function Dialogs(p: Props) {
         change={change}
         demo={demo}
       />
+    );
+  }
+  if (d.type === "camp" && d.character) {
+    const c = p.editableCharacters.find(
+      (entry) => entry.id === d.character?.id,
+    );
+    title = `${d.character.name}’s professions`;
+    content = c ? (
+      <CampProfessionForm character={c} change={change} />
+    ) : (
+      <p className="notice">
+        You need character editing access to change these professions.
+      </p>
     );
   }
   if (d.type === "character" && d.character) {
@@ -224,14 +310,32 @@ export default function Dialogs(p: Props) {
               </p>
             )}
             <small>{c.snapshot?.server || "No import yet"}</small>
+            {!!c.campProfessions?.length && (
+              <p>
+                {c.campProfessions
+                  .map(
+                    (entry) =>
+                      PROFESSIONS.find((job) => job.id === entry.id)?.name,
+                  )
+                  .join(" · ")}
+              </p>
+            )}
           </div>
           {editable && (
-            <button
-              className="btn secondary"
-              onClick={() => open({ type: "import", character: c })}
-            >
-              Update gear
-            </button>
+            <div className="character-edit-actions">
+              <button
+                className="btn secondary"
+                onClick={() => open({ type: "import", character: c })}
+              >
+                Update gear
+              </button>
+              <button
+                className="btn secondary"
+                onClick={() => open({ type: "camp", character: c })}
+              >
+                Edit professions
+              </button>
+            </div>
           )}
         </div>
         {c.snapshot ? (
@@ -1216,11 +1320,17 @@ export default function Dialogs(p: Props) {
     <Modal
       title={title}
       onClose={close}
-      wide={["character", "import", "loot-detail"].includes(d.type)}
+      wide={["character", "camp", "import", "loot-detail"].includes(d.type)}
       className={
-        ["character", "import", "team", "event", "signup", "assign"].includes(
-          d.type,
-        )
+        [
+          "character",
+          "camp",
+          "import",
+          "team",
+          "event",
+          "signup",
+          "assign",
+        ].includes(d.type)
           ? "raid-edit-dialog"
           : ""
       }

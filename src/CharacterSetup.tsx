@@ -3,6 +3,14 @@ import "./raid-mobile.css";
 import { ArrowLeft, ArrowRight, Check, Upload } from "lucide-react";
 import { ClassIcon, Field, RoleIcon } from "./components";
 import { Dropdown } from "./Dropdown";
+import { CampfireChoices } from "./CampfireChoices";
+import {
+  CAMP_FEATURES,
+  PROFESSIONS,
+  CampProfessionsSchema,
+  importedCampProfessions,
+  type CampProfession,
+} from "./lib/campfire";
 import {
   CLASS_SPECS,
   buildKey,
@@ -242,6 +250,13 @@ export function CharacterProfileEditor({
   change: (a: RaidAction) => void | Promise<void>;
 }) {
   const [profile, setProfile] = useState(() => profileFor(c));
+  const suggestions = importedCampProfessions(
+    c.snapshot?.professions ?? "",
+    c.snapshot?.stats.skills,
+  );
+  const [campProfessions, setCampProfessions] = useState<CampProfession[]>(
+    () => c.campProfessions ?? suggestions,
+  );
   const [notes, setNotes] = useState(c.notes);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -249,7 +264,11 @@ export function CharacterProfileEditor({
     <form
       onSubmit={async (e) => {
         e.preventDefault();
-        const problem = validateProfile(c.class, profile, c.level);
+        const camp = CampProfessionsSchema.safeParse(campProfessions);
+        const problem =
+          validateProfile(c.class, profile, c.level) ||
+          camp.error?.issues[0]?.message ||
+          "";
         setError(problem);
         if (problem) return;
         setBusy(true);
@@ -258,6 +277,7 @@ export function CharacterProfileEditor({
             type: "character.update",
             characterId: c.id,
             ...profile,
+            campProfessions,
             notes,
           });
         } finally {
@@ -278,6 +298,11 @@ export function CharacterProfileEditor({
         onChange={setProfile}
         level={c.level}
         abilities
+      />
+      <CampfireChoices
+        value={campProfessions}
+        suggestions={suggestions}
+        onChange={setCampProfessions}
       />
       <Field label="Raid notes">
         <textarea
@@ -306,16 +331,19 @@ export function CharacterImport({
   change,
   demo,
   switchCharacter,
+  editCamp,
 }: {
   candidates: Character[];
   character?: Character;
   change: (a: RaidAction) => void | Promise<void>;
   demo: boolean;
   switchCharacter?: () => void;
+  editCamp?: () => void;
 }) {
   const [raw, setRaw] = useState("");
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [characterId, setCharacterId] = useState("");
+  const [campProfessions, setCampProfessions] = useState<CampProfession[]>([]);
   const [possibleCharacters, setPossibleCharacters] = useState<Character[]>([]);
   const [profile, setProfile] = useState<RaidProfile>({
     role: "unassigned",
@@ -358,6 +386,19 @@ export function CharacterImport({
         setPossibleCharacters([]);
         setSnapshot(parsed);
         setCharacterId(existing?.id || makeId());
+        const imported = importedCampProfessions(
+          parsed.professions,
+          parsed.stats.skills,
+        );
+        setCampProfessions(
+          existing?.campProfessions ??
+            (imported.length || !existing?.snapshot
+              ? imported
+              : importedCampProfessions(
+                  existing.snapshot.professions,
+                  existing.snapshot.stats.skills,
+                )),
+        );
         const initialProfile = existing
           ? profileFor(existing)
           : profileFor({
@@ -382,6 +423,10 @@ export function CharacterImport({
           snapshot.level,
         );
         if (problem) throw new Error(problem);
+        if (step === 2) {
+          const camp = CampProfessionsSchema.safeParse(campProfessions);
+          if (!camp.success) throw new Error(camp.error.issues[0].message);
+        }
       }
       setError("");
       setStep(step + 1);
@@ -394,10 +439,18 @@ export function CharacterImport({
     character?.snapshot;
   const realm = snapshot?.server || previous?.server;
   const region = snapshot?.region || previous?.region;
+  const suggestedProfessions = importedCampProfessions(
+    snapshot?.professions ?? "",
+    snapshot?.stats.skills,
+  );
+  const campReady = new Set(campProfessions.flatMap((p) => p.features));
+  const professionNames = PROFESSIONS.filter((p) =>
+    campProfessions.some((owned) => owned.id === p.id),
+  ).map((p) => p.name);
   return (
     <div className="character-setup" ref={setup}>
       <ol className="setup-steps" aria-label="Import progress">
-        {["Export", "Role & spec", "Buffs", "Review"].map((name, i) => (
+        {["Export", "Role & spec", "Buffs & camp", "Review"].map((name, i) => (
           <li
             key={name}
             aria-current={step === i ? "step" : undefined}
@@ -469,6 +522,11 @@ export function CharacterImport({
                 Choose another character
               </button>
             )}
+            {editCamp && character && (
+              <button type="button" className="btn text" onClick={editCamp}>
+                Edit professions
+              </button>
+            )}
           </div>
           <Field label="Character export">
             <textarea
@@ -534,6 +592,11 @@ export function CharacterImport({
             level={snapshot.level}
             abilities
           />
+          <CampfireChoices
+            value={campProfessions}
+            suggestions={suggestedProfessions}
+            onChange={setCampProfessions}
+          />
         </>
       )}
       {snapshot && step === 3 && (
@@ -582,6 +645,28 @@ export function CharacterImport({
                   .join(" · ")
               : "No buffs declared yet. You can add them from your raid profile later."}
           </p>
+          <div className="camp-review-summary">
+            <p>
+              <strong>Professions</strong> ·{" "}
+              {professionNames.join(", ") || "None selected"}
+            </p>
+            <p>
+              <strong>Campfire</strong> ·{" "}
+              {campReady.size
+                ? CAMP_FEATURES.filter((f) => campReady.has(f.id))
+                    .map((f) => f.name)
+                    .join(", ")
+                : "No features confirmed"}
+            </p>
+          </div>
+          <details className="details">
+            <summary>Edit professions &amp; campfire</summary>
+            <CampfireChoices
+              value={campProfessions}
+              suggestions={suggestedProfessions}
+              onChange={setCampProfessions}
+            />
+          </details>
           {snapshot.warnings
             .filter((w) => !w.includes("Choose a raid role"))
             .map((w) => (
@@ -650,6 +735,11 @@ export function CharacterImport({
             className="btn primary"
             disabled={busy}
             onClick={async () => {
+              const camp = CampProfessionsSchema.safeParse(campProfessions);
+              if (!camp.success) {
+                setError(camp.error.issues[0].message);
+                return;
+              }
               setBusy(true);
               try {
                 await change({
@@ -657,6 +747,7 @@ export function CharacterImport({
                   characterId,
                   raw,
                   profile,
+                  campProfessions,
                 });
               } catch (e) {
                 setError(

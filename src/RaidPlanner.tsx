@@ -1,6 +1,7 @@
 import { calendarFile, download } from "./lib/calendar";
 import { Availability } from "./Availability";
 import { DiscordRaidSignup } from "./DiscordRaidSignup";
+import { CampfireCoverage } from "./CampfireCoverage";
 import type { Identity } from "./lib/model";
 import { useEffect, useId, useRef, useState } from "react";
 import "./raid-mobile.css";
@@ -459,6 +460,21 @@ function EventBoard({
     </div>
   );
   const zones = (group: number | null) => ({ "data-raid-drop": group || 0 });
+  const revealRaider = (id: string) => {
+    if (placed.some((c) => c.id === id)) setViewGroup(lineup[id]);
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`raid-person-${id}`);
+      el?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "center",
+      });
+      el?.querySelector<HTMLButtonElement>(".raid-person-main")?.focus({
+        preventScroll: true,
+      });
+    });
+  };
   return (
     <>
       {ghost && (
@@ -476,22 +492,13 @@ function EventBoard({
         event={event}
         selected={buff}
         onSelect={setBuff}
-        onReveal={(id) => {
-          if (lineup[id]) setViewGroup(lineup[id]);
-          requestAnimationFrame(() => {
-            const el = document.getElementById(`raid-person-${id}`);
-            el?.scrollIntoView({
-              behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
-                .matches
-                ? "auto"
-                : "smooth",
-              block: "center",
-            });
-            el?.querySelector<HTMLButtonElement>(".raid-person-main")?.focus({
-              preventScroll: true,
-            });
-          });
-        }}
+        onReveal={revealRaider}
+      />
+      <CampfireCoverage
+        placed={placed}
+        bench={bench}
+        event={event}
+        onReveal={revealRaider}
       />
       <div className="lineup-heading">
         <div>

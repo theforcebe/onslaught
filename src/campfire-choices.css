@@ -1,0 +1,142 @@
+.character-banner > .character-edit-actions {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .character-banner > .character-edit-actions {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .character-edit-actions .btn {
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+.camp-choices {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 1.25rem 0;
+}
+.camp-choices legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 650;
+}
+.camp-choices legend svg {
+  color: var(--gold);
+}
+.camp-choices > p {
+  margin-bottom: 0.7rem;
+}
+.camp-choices-bar,
+.camp-skill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.camp-profession-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+}
+.camp-profession-button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold);
+}
+.camp-profession-button svg {
+  color: var(--green);
+}
+.camp-choices-bar .dropdown {
+  width: auto;
+  max-width: 100%;
+}
+.camp-choices-bar .dropdown-trigger {
+  min-height: 44px;
+}
+.camp-primary-hint {
+  display: block;
+  margin-top: 0.45rem;
+  color: var(--muted);
+}
+.camp-profession-pane {
+  padding: 0.15rem 0.8rem 0.3rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.camp-profession-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.camp-profession-heading h4 {
+  margin: 0;
+}
+.camp-profession-heading .btn,
+.camp-skill .btn {
+  min-height: 44px;
+}
+.camp-skill {
+  margin-bottom: 0.55rem;
+}
+.camp-skill label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.camp-skill input {
+  width: 7.5rem;
+  min-height: 44px;
+}
+.camp-skill small,
+.camp-feature-choice small,
+.camp-review-summary {
+  color: var(--muted);
+}
+.camp-feature-choice {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 0.65rem;
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+  cursor: pointer;
+}
+.camp-feature-choice input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.camp-feature-choice strong,
+.camp-feature-choice small {
+  display: block;
+}
+.camp-feature-choice small {
+  margin-top: 0.15rem;
+}
+.camp-review-summary {
+  margin: 0.35rem 0;
+}
+.camp-review-summary p {
+  margin: 0.2rem 0;
+}

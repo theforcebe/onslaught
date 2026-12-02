@@ -43,7 +43,7 @@ describe("restored sessions use current server authorization", () => {
       "https://gateway.example/api/state",
       expect.objectContaining({
         headers: {
-          Accept: "application/vnd.onslaught.guild-v2+json",
+          Accept: "application/vnd.onslaught.guild-v3+json",
           Authorization: `Bearer ${token}`,
         },
       }),

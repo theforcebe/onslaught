@@ -96,8 +96,15 @@ function guildViewResponse(
   identity?: Identity,
 ) {
   const view = project(doc, identity);
-  // Already-open Pages tabs use strict schemas that predate per-raid builds.
-  if (req.headers.get("Accept") !== "application/vnd.onslaught.guild-v2+json") {
+  // Keep older open tabs compatible with their strict character and event schemas.
+  const accept = req.headers.get("Accept");
+  if (accept !== "application/vnd.onslaught.guild-v3+json") {
+    for (const c of view.state.characters) delete c.campProfessions;
+  }
+  if (
+    accept !== "application/vnd.onslaught.guild-v3+json" &&
+    accept !== "application/vnd.onslaught.guild-v2+json"
+  ) {
     delete view.upcomingAttendance;
     for (const c of view.state.characters) delete c.alternateBuilds;
     for (const e of view.state.events) delete e.signupBuilds;

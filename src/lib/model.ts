@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CommunitySchema, communityActions } from "./community";
+import { CampProfessionsSchema } from "./campfire";
 export const CLASSES = [
   "warrior",
   "paladin",
@@ -121,6 +122,7 @@ export const CharacterSchema = z
     role: z.enum(ROLES),
     spec: text,
     alternateBuilds,
+    campProfessions: CampProfessionsSchema.optional(),
     ownerGithub: github.optional(),
     buffs: z.array(id).max(40).optional(),
     ownerBattleNet: id.optional(),
@@ -265,6 +267,7 @@ export const ActionSchema = z.discriminatedUnion("type", [
       type: z.literal("character.import"),
       characterId: id,
       raw: z.string().min(1).max(100000),
+      campProfessions: CampProfessionsSchema.optional(),
       profile: z
         .object({
           role: z.enum(ROLES),
@@ -280,11 +283,19 @@ export const ActionSchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal("character.update"),
       characterId: id,
+      campProfessions: CampProfessionsSchema.optional(),
       role: z.enum(ROLES),
       spec: text,
       alternateBuilds,
       notes: z.string().max(2000),
       buffs: z.array(id).max(40).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("character.camp"),
+      characterId: id,
+      campProfessions: CampProfessionsSchema,
     })
     .strict(),
   z

@@ -187,6 +187,43 @@ describe("credential and OAuth boundaries", () => {
       ((await current.json()) as any).state.characters[0].alternateBuilds,
     ).toEqual([{ spec: "Fury", role: "melee" }]);
   });
+  it("returns private camp declarations to the new editor while older tabs keep their supported fields", async () => {
+    const doc = privateFixture();
+    const c = doc.state.characters[0];
+    c.campProfessions = [{ id: "mining", skill: 80, features: ["lodestone"] }];
+    c.alternateBuilds = [{ spec: "Survival", role: "melee" }];
+    mockRepository(doc);
+    const { env, rows } = environment();
+    const token = "m".repeat(43);
+    rows.set("session:" + (await digest(token)), {
+      payload: JSON.stringify({
+        subject: "999",
+        id: c.ownerBattleNet,
+        label: "Guild member",
+      }),
+      expires_at: Date.now() + 3600000,
+    });
+    for (const version of [1, 2, 3]) {
+      const response = await worker.fetch(
+        new Request(env.PUBLIC_API_URL + "/api/state", {
+          headers: {
+            Authorization: "Bearer " + token,
+            Accept: `application/vnd.onslaught.guild-v${version}+json`,
+          },
+        }),
+        env,
+        ctx,
+      );
+      expect(response.status).toBe(200);
+      const view = (await response.json()) as { state: typeof doc.state };
+      expect(view.state.characters[0].campProfessions).toEqual(
+        version === 3 ? c.campProfessions : undefined,
+      );
+      expect(view.state.characters[0].alternateBuilds).toEqual(
+        version > 1 ? c.alternateBuilds : undefined,
+      );
+    }
+  });
   it.each(["officer", "raider", "guild_member"] as const)(
     "saves an admin's %s assignment with individual grants in the private repository",
     async (role) => {

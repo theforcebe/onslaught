@@ -15,7 +15,7 @@ async function api(path: string, body?: unknown): Promise<GuildView> {
   const r = await fetch(`${API_URL}${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: {
-      Accept: "application/vnd.onslaught.guild-v2+json",
+      Accept: "application/vnd.onslaught.guild-v3+json",
       ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
       ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },

@@ -186,6 +186,9 @@ export function applyChange(
         class: snapshot.class,
         level: snapshot.level,
         snapshot,
+        ...(a.campProfessions !== undefined && {
+          campProfessions: a.campProfessions,
+        }),
         ...(a.profile ? updatedProfile(c, a.profile, snapshot.level) : {}),
       });
       summary = `Imported ${c.name}'s equipment`;
@@ -194,7 +197,15 @@ export function applyChange(
     case "character.update": {
       const c = own(a.characterId);
       Object.assign(c, updatedProfile(c, a, c.level), { notes: a.notes });
+      if (a.campProfessions !== undefined)
+        c.campProfessions = a.campProfessions;
       summary = `Updated ${c.name}'s raid profile`;
+      break;
+    }
+    case "character.camp": {
+      const c = own(a.characterId);
+      c.campProfessions = a.campProfessions;
+      summary = `Updated ${c.name}'s campfire professions`;
       break;
     }
     case "character.owner": {

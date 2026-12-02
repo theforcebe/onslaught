@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { StateSchema } from "./model";
 import { countAttendance, upcomingRaid } from "./upcoming-raid";
-import type { RaidState, Identity, RaidAction } from "./model";
+import type { Character, RaidState, Identity, RaidAction } from "./model";
 import { ChangeError } from "./reducer";
 import {
   CommunityActionSchema,
@@ -230,6 +230,11 @@ export function project(doc: GuildDocument, identity?: Identity): GuildView {
       .map((c) => c.id),
   );
   const visibleCharacter = (id: string) => visible.has(id);
+  const seeRaidProfile = (c: Character) =>
+    canSeeCharacter(a, c, identity) ||
+    (allowed("planner", c.teamId) &&
+      allowed("attendance", c.teamId) &&
+      visibleCharacter(c.id));
   const eventTeams = new Map(s.events.map((e) => [e.id, e.teamId]));
   const state: RaidState = {
     schemaVersion: 1,
@@ -252,26 +257,15 @@ export function project(doc: GuildDocument, identity?: Identity): GuildView {
       alternateBuilds: c.alternateBuilds?.map(({ spec, role, buffs }) => ({
         spec,
         role,
-        buffs:
-          canSeeCharacter(a, c, identity) ||
-          (allowed("planner", c.teamId) &&
-            allowed("attendance", c.teamId) &&
-            visibleCharacter(c.id))
-            ? buffs
-            : undefined,
+        buffs: seeRaidProfile(c) ? buffs : undefined,
       })),
       teamId: c.teamId,
       publicTeamName: c.teamId ? teams.get(c.teamId) : undefined,
       group: allowed("planner", c.teamId) ? c.group : undefined,
       notes: canSeeCharacter(a, c, identity) ? c.notes : "",
       snapshot: canSeeCharacter(a, c, identity) ? c.snapshot : undefined,
-      buffs:
-        canSeeCharacter(a, c, identity) ||
-        (allowed("planner", c.teamId) &&
-          allowed("attendance", c.teamId) &&
-          visibleCharacter(c.id))
-          ? c.buffs
-          : undefined,
+      buffs: seeRaidProfile(c) ? c.buffs : undefined,
+      campProfessions: seeRaidProfile(c) ? c.campProfessions : undefined,
       ownerBattleNet: a.admin || owned.has(c.id) ? c.ownerBattleNet : undefined,
     })),
     teams: s.teams.filter(

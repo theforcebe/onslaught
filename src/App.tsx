@@ -499,6 +499,7 @@ export default function App() {
       const privateTypes: Record<string, Section> = {
         import: "gear",
         character: "gear",
+        camp: "gear",
         "loot-detail": "loot",
         request: "loot",
         pledge: "consumables",
@@ -1855,7 +1856,9 @@ export default function App() {
             }}
             state={state}
             close={() => setDialog(undefined)}
-            change={(a) => change(a, a.type === "character.import")}
+            change={(a) =>
+              change(a, a.type === "character.import" || a.type === "character.camp")
+            }
             open={open}
             toast={toast}
             demo={demo}
